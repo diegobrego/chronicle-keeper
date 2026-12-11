@@ -2,6 +2,8 @@
 // Used when js/config.js has no firebaseConfig (or the address has ?demo): everything is saved
 // only in this browser's localStorage. Changes are broadcast to other tabs, so two tabs behave
 // like two phones. The browser tests use it too.
+import { hubDocProblem } from './ops.js';
+
 const KEY = 'chronicle-keeper-demo-db';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
 const watchers = new Set();
@@ -44,7 +46,11 @@ function runQuery(q, all = load()) {
 }
 
 export async function getDoc(ref) { await tick(); return docSnap(ref, load()[ref.path]); }
-export async function getDocs(q) { await tick(); return runQuery(q.kind === 'col' ? { path: q.path } : q); }
+export async function getDocs(q) {
+  await tick();
+  if (q.path === 'hubs') throw denied('hubs cannot be listed');
+  return runQuery(q.kind === 'col' ? { path: q.path } : q);
+}
 
 export function onSnapshot(target, ...args) {
   const fns = args.filter((a) => typeof a === 'function');
@@ -86,9 +92,45 @@ function updateFields(a, b) {
   return Object.entries(a).map(([k, v]) => [k.split('.'), v]);
 }
 
-export async function setDoc(ref, data) { await tick(); const all = load(); applyWrite(all, { op: 'set', ref, data }); save(all); broadcast(); }
-export async function deleteDoc(ref) { await tick(); const all = load(); applyWrite(all, { op: 'delete', ref }); save(all); broadcast(); }
-export async function updateDoc(ref, a, b) { await tick(); const all = load(); applyWrite(all, { op: 'update', ref, fields: updateFields(a, b) }); save(all); broadcast(); }
+// ---- The same checks as firestore.rules, so demo mode fails where the real database would. ----
+const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
+function denied(why) { const e = new Error(`permission-denied: ${why}`); e.code = 'permission-denied'; return e; }
+function checkWrites(before, after, writes) {
+  for (const w of writes) {
+    const p = w.ref.path.split('/');
+    if (p[0] !== 'hubs') throw denied(`no rule for ${w.ref.path}`);
+    const hubAfter = after[`hubs/${p[1]}`];
+    if (p.length === 2) {
+      if (w.op === 'delete') throw denied('hubs cannot be deleted');
+      const d = after[w.ref.path].data;
+      const old = before[w.ref.path];
+      const problem = hubDocProblem(d);
+      if (problem) throw denied(problem);
+      if (old ? d.version !== old.data.version + 1 : !(CODE.test(p[1]) && d.version === 1)) throw denied('hub version must go up by exactly one');
+    } else if (p[2] === 'games') {
+      if (w.op === 'delete') { if (!before[`hubs/${p[1]}`]) throw denied('no hub'); continue; }
+      const d = after[w.ref.path].data;
+      if (!hubAfter || d.id !== p[3] || !Number.isInteger(d.number) || typeof d.story !== 'string' || d.story.length > 5000) throw denied('bad game document');
+    } else if (p[2] === 'log') {
+      if (w.op === 'delete') continue;
+      if (!hubAfter || !Number.isInteger(after[w.ref.path].data.seq)) throw denied('bad log entry');
+    } else if (p[2] === 'pending') {
+      if (p[3] !== 'current' || (w.op !== 'delete' && !hubAfter)) throw denied('bad pending document');
+    } else throw denied(`no rule for ${w.ref.path}`);
+  }
+}
+function commitWrites(writes) {
+  const before = load();
+  const after = clone(before);
+  for (const w of writes) applyWrite(after, w);
+  checkWrites(before, after, writes);
+  save(after);
+  broadcast();
+}
+
+export async function setDoc(ref, data) { await tick(); commitWrites([{ op: 'set', ref, data }]); }
+export async function deleteDoc(ref) { await tick(); commitWrites([{ op: 'delete', ref }]); }
+export async function updateDoc(ref, a, b) { await tick(); commitWrites([{ op: 'update', ref, fields: updateFields(a, b) }]); }
 
 export async function runTransaction(db, fn) {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -111,9 +153,7 @@ export async function runTransaction(db, fn) {
     const all = load();
     const stale = [...reads].some(([p, v]) => (all[p]?.v || 0) !== v);
     if (stale) continue; // someone else changed what we read: retry, like Firestore
-    for (const w of writes) applyWrite(all, w);
-    save(all);
-    broadcast();
+    commitWrites(writes);
     return result;
   }
   const e = new Error('Transaction failed after retries'); e.code = 'aborted'; throw e;

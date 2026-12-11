@@ -166,3 +166,14 @@ test('js/config.js holds only the config object (the Firebase console snippet al
   const { firebaseConfig } = await import('../js/config.js');
   assert.ok(firebaseConfig === null || typeof firebaseConfig.projectId === 'string', 'firebaseConfig must be exported (export const firebaseConfig = {...})');
 });
+
+test('every hub document the app writes passes the Firestore rules check', async () => {
+  const { toHubDoc, hubDocProblem } = await import('../js/ops.js');
+  const meta = { version: 1, logSeq: 0, undo: [], updatedAt: 'now', lastChange: null };
+  const fresh = initialState('New hub');
+  assert.equal(hubDocProblem(toHubDoc(fresh, meta)), null, 'a brand-new hub');
+  let { s } = hub();
+  s = op(s, 'game.record', { game: { participants: [{ playerId: s.players[0].id }], winnerId: s.players[0].id, victory: 'other' } });
+  assert.equal(hubDocProblem(toHubDoc(s, { ...meta, version: 2 })), null, 'a hub with games');
+  assert.match(hubDocProblem({ ...fresh, ...meta }), /games/, 'storing games inside the hub document is refused, like the real rules do');
+});

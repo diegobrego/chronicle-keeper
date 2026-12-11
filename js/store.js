@@ -7,7 +7,7 @@
 //   hubs/{CODE}/pending/current the Chronicle Phase that is being filled in right now (if any)
 import { useEffect, useState } from './vendor/hooks.mjs';
 import { backend, isDemo } from './firebase.js';
-import { applyOp, OpError } from './ops.js';
+import { applyOp, OpError, toHubDoc } from './ops.js';
 import { initialState } from './constants.js';
 
 export const store = {
@@ -126,7 +126,7 @@ export async function createHub(name, imported) {
       await FS.runTransaction(r0.db, async (tx) => {
         if ((await tx.get(r.hub)).exists()) throw new Error('taken');
         const now = new Date().toISOString();
-        tx.set(r.hub, clean({ ...state, version: 1, logSeq: 0, undo: [], updatedAt: now, lastChange: null }));
+        tx.set(r.hub, clean(toHubDoc(state, { version: 1, logSeq: 0, undo: [], updatedAt: now, lastChange: null })));
         for (const g of games.slice(0, 400)) tx.set(r.game(g.id), clean(g));
       });
       rememberHub(code, state.name);
@@ -246,15 +246,13 @@ async function commit(type, payload, { extra } = {}) {
     const seq = (meta.logSeq || 0) + 1;
     const now = new Date().toISOString();
     const author = authorName();
-    const { games: _g, ...nextCore } = next;
-    tx.set(r.hub, clean({
-      ...nextCore,
+    tx.set(r.hub, clean(toHubDoc(next, {
       version: (meta.version || 0) + 1,
       logSeq: seq,
       undo: [...(meta.undo || []), seq].slice(-UNDO_DEPTH),
       updatedAt: now,
       lastChange: { summary, author, at: now, device: DEVICE },
-    }));
+    })));
     tx.set(r.log(seq), clean({ seq, at: now, author, type: op.type, summary, undone: false, before: JSON.stringify({ hub: core, games: touched }) }));
     if (seq > LOG_KEEP) tx.delete(r.log(seq - LOG_KEEP));
     return { summary, result };
@@ -293,7 +291,7 @@ export async function undo() {
       const newSeq = (meta.logSeq || 0) + 1;
       const now = new Date().toISOString();
       const text = `Undid: ${entry.data().summary}`;
-      tx.set(r.hub, clean({ ...prevCore, version: (meta.version || 0) + 1, logSeq: newSeq, undo: stack, updatedAt: now, lastChange: { summary: text, author: authorName(), at: now, device: DEVICE } }));
+      tx.set(r.hub, clean(toHubDoc(prevCore, { version: (meta.version || 0) + 1, logSeq: newSeq, undo: stack, updatedAt: now, lastChange: { summary: text, author: authorName(), at: now, device: DEVICE } })));
       tx.update(r.log(seq), { undone: true });
       tx.set(r.log(newSeq), clean({ seq: newSeq, at: now, author: authorName(), type: 'undo', summary: text, undone: false, before: null }));
       if (newSeq > LOG_KEEP) tx.delete(r.log(newSeq - LOG_KEEP));

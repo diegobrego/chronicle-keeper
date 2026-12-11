@@ -319,3 +319,24 @@ export function applyOp(state, op) {
   }
   return { state: next, summary, result };
 }
+
+/**
+ * The hub document as it is stored in Firestore: the hub state without its games (each game is
+ * its own document), plus bookkeeping fields. Every write of the hub document goes through here.
+ */
+export function toHubDoc(state, meta) {
+  const { games: _games, ...core } = state;
+  return { ...core, ...meta };
+}
+
+/** Mirror of the hub check in firestore.rules (ckValidHub), used by the demo store and the tests. */
+export function hubDocProblem(d) {
+  if (d.schema !== 1) return 'schema must be 1';
+  if (typeof d.name !== 'string' || !d.name.length || d.name.length > 80) return 'bad name';
+  if (!Array.isArray(d.players) || d.players.length > 16) return 'bad players';
+  if (!Number.isInteger(d.version)) return 'version must be an integer';
+  if (!Array.isArray(d.undo) || d.undo.length > 40) return 'bad undo stack';
+  for (const k of ['world', 'foundations', 'era', 'settings']) if (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) return `${k} must be a map`;
+  if ('games' in d) return 'games must not be stored in the hub document';
+  return null;
+}
