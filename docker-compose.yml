@@ -1,0 +1,9 @@
+# docker compose up -d   ->   http://localhost:3000
+services:
+  chronicle:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data          # the database lives here: back this folder up
+    restart: unless-stopped
