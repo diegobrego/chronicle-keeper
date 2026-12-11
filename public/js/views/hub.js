@@ -39,7 +39,7 @@ export function Hub({ route }) {
   const state = s.hub.state;
   const tab = route.tab;
 
-  if (tab === 'record') return html`<${RecordGame} state=${state} />`;
+  if (tab === 'record') return html`<${RecordGame} state=${state} sub=${route.sub} />`;
 
   let body;
   if (tab === 'world') body = html`<${WorldTab} state=${state} />`;

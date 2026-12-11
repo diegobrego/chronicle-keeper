@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import { html, Icon, Chip, Seg, Sheet, Field, Dot, SuitDot, SuitPicker, RoleBadge, Stepper, Empty } from '../ui.js';
-import { dispatch } from '../store.js';
+import { html, Icon, Chip, Seg, Sheet, Field, Dot, SuitDot, SuitPicker, RoleBadge, Stepper, Empty, Link } from '../ui.js';
+import { dispatch, store, hubPath } from '../store.js';
 import { COLORS, FOUNDATIONS, MAX_ACTIVE_LEGACIES, eraStandings } from '../constants.js';
 
 export function Lineages({ state }) {
@@ -13,6 +13,8 @@ export function Lineages({ state }) {
 
   return html`
     <div style=${{ marginTop: '14px' }}><div class="kicker">Players & their lineages</div><h1>Lineages</h1></div>
+    ${store.pending && html`<${Link} href=${hubPath('record')} class="banner imperial small" style=${{ display: 'block', textDecoration: 'none' }}>
+      A Chronicle Phase is open: legacies are being updated there, and saving it will replace changes made here. <b>Open it</b><//>`}
     <${AddPlayer} state=${state} />
     ${players.length === 0 && html`<div class="card"><${Empty} icon="users" title="No players yet">Add everyone in your group. Each player keeps their legacies across games.<//></div>`}
     ${players.map((p) => html`<${PlayerCard} key=${p.id} state=${state} player=${p} points=${standings.get(p.id) || 0} onOpen=${() => setOpen(p.id)} />`)}

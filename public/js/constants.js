@@ -111,6 +111,7 @@ export function initialState(name) {
     foundations: Object.fromEntries(FOUNDATION_KEYS.map((k) => [k, false])),
     reliquary: 0,
     world: emptyWorld(),
+    gameSeq: 0,
     games: [],
   };
 }

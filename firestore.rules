@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Security model: a hub's 8-character code is its key. Anyone who knows the code can read and change
+// that hub (like a shared link). Nobody can list hubs or browse other people's codes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validCode(code) {
+      return code.matches('^[A-HJ-NP-Z2-9]{8}$');
+    }
+    function hubDoc(code) {
+      return /databases/$(database)/documents/hubs/$(code);
+    }
+    function validHub(d) {
+      return d.schema == 1
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.players is list && d.players.size() <= 16
+        && d.version is int
+        && d.undo is list && d.undo.size() <= 40
+        && d.world is map && d.foundations is map && d.era is map && d.settings is map
+        && !('games' in d);
+    }
+
+    match /hubs/{code} {
+      allow get: if validCode(code);
+      allow list: if false;
+      allow create: if validCode(code) && request.resource.data.version == 1 && validHub(request.resource.data);
+      // Every change bumps the version by exactly one, so two phones can't silently overwrite each other.
+      allow update: if request.resource.data.version == resource.data.version + 1 && validHub(request.resource.data);
+      allow delete: if false;
+
+      match /games/{gameId} {
+        allow read: if true;
+        allow create, update: if existsAfter(hubDoc(code))
+          && request.resource.data.id == gameId
+          && request.resource.data.number is int
+          && request.resource.data.story is string && request.resource.data.story.size() <= 5000;
+        allow delete: if exists(hubDoc(code));
+      }
+
+      match /log/{entry} {
+        allow read: if true;
+        allow create, update: if existsAfter(hubDoc(code)) && request.resource.data.seq is int;
+        allow delete: if true; // old entries are pruned by the app
+      }
+
+      match /pending/{docId} {
+        allow read: if true;
+        allow create, update: if docId == 'current' && existsAfter(hubDoc(code));
+        allow delete: if docId == 'current';
+      }
+    }
+  }
+}

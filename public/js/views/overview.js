@@ -1,20 +1,40 @@
 import { useState } from 'preact/hooks';
 import { html, Icon, Link, Chip, Sheet, Dot, RoleBadge, Stepper, fmtDate } from '../ui.js';
-import { dispatch, hubPath } from '../store.js';
+import { dispatch, hubPath, store, myPlayerId } from '../store.js';
+import { chronicleTasks } from '../chronicle.js';
 import { OATH_GOALS, OATH, FOUNDATIONS, VICTORY, roman, eraStandings } from '../constants.js';
 
 export function Overview({ state, onShare }) {
   const players = state.players.filter((p) => !p.retired);
   const lastGame = state.games[state.games.length - 1];
   return html`
-    ${state.games.length === 0 && html`<${Onboarding} state=${state} onShare=${onShare} />`}
+    ${store.pending && html`<${PendingBanner} state=${state} pending=${store.pending} />`}
+    ${state.games.length === 0 && !store.pending && html`<${Onboarding} state=${state} onShare=${onShare} />`}
     <${EraCard} state=${state} />
-    ${players.length > 0 && html`<${Link} href=${hubPath('record')} class="btn gold big block" style=${{ marginTop: '14px' }}>
+    ${players.length > 0 && !store.pending && html`<${Link} href=${hubPath('record')} class="btn gold big block" style=${{ marginTop: '14px' }}>
       <${Icon} name="flag" />Record a finished game<//>`}
     <${EmpireCard} state=${state} />
     <${NextGameCard} state=${state} />
     ${lastGame && html`<${LastGameCard} state=${state} game=${lastGame} />`}
   `;
+}
+
+function PendingBanner({ state, pending }) {
+  const tasks = chronicleTasks(state, pending);
+  const done = tasks.filter((t) => t.done).length;
+  const mine = myPlayerId();
+  const myOpen = tasks.filter((t) => mine && t.owner === mine && !t.done);
+  const winner = state.players.find((p) => p.id === pending.base.winnerId);
+  return html`<${Link} href=${hubPath('record')} class="banner imperial" style=${{ display: 'block', textDecoration: 'none' }}>
+    <div class="row between">
+      <div>
+        <div class="kicker">Chronicle Phase open · game ${pending.gameNumber}</div>
+        <div class="serif" style=${{ fontWeight: 700, fontSize: '1.1rem' }}>${winner?.name || 'Someone'} won. ${done} of ${tasks.length} parts done</div>
+        <div class="small">${myOpen.length ? html`<b>Your part is waiting:</b> ${myOpen.map((t) => (t.task === 'sun' ? 'your legacies & relics' : t.title.split(':')[0])).join(', ')}` : 'Tap to see who still needs to fill in their part.'}</div>
+      </div>
+      <${Icon} name="next" />
+    </div>
+  <//>`;
 }
 
 function Onboarding({ state, onShare }) {

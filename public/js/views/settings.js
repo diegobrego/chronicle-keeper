@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { html, Icon, Chip, Dot, Field, Stepper, timeAgo } from '../ui.js';
-import { dispatch, store, me, setMe, fetchLog, undo, forgetHub, navigate } from '../store.js';
+import { dispatch, store, me, setMe, fetchLog, undo, forgetHub, navigate, exportHub } from '../store.js';
 
 export function Settings({ state, onShare }) {
   const [name, setName] = useState(state.name);
@@ -42,7 +42,7 @@ export function Settings({ state, onShare }) {
     <div class="card stack">
       <h2>Backup</h2>
       <p class="small muted">Download everything in this hub as a file. You can restore it into a new hub from the start page, or move it to another server.</p>
-      <a class="btn block" href=${`/api/hubs/${store.code}/export`} download><${Icon} name="download" size=${18} />Download backup (.json)</a>
+      <button class="btn block" onClick=${exportHub}><${Icon} name="download" size=${18} />Download backup (.json)</button>
       <button class="btn danger block" onClick=${() => { if (confirm('Remove this hub from this device? The hub itself stays online for everyone else.')) { forgetHub(store.code); navigate('/'); } }}>Forget this hub on this device</button>
     </div>
     <p class="footer-note">Chronicle Keeper · unofficial fan-made tool for Oath: New Foundations.</p>

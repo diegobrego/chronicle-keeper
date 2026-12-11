@@ -1,21 +1,28 @@
 {
   "name": "chronicle-keeper",
-  "version": "0.1.0",
-  "description": "A shared campaign tracker for Oath: New Foundations - eras, lineage points, legacies, the Empire and the state of the world.",
+  "version": "0.2.0",
+  "description": "A shared campaign tracker for Oath: New Foundations, hosted on Firebase.",
   "type": "module",
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=20"
   },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "dev": "firebase emulators:exec --only firestore --project demo-chronicle-keeper \"node build.mjs --serve\"",
+    "dev:offline": "node build.mjs --serve --fake",
+    "build": "node build.mjs",
+    "deploy": "node build.mjs && firebase deploy",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "firebase": "^13.5.0",
     "htm": "^3.1.1",
-    "preact": "^10.24.0",
-    "uqr": "^0.1.2"
+    "preact": "^10.29.8",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "firebase-tools": "^15.39.0"
   }
 }

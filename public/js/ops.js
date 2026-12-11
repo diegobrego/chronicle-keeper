@@ -1,18 +1,23 @@
 // Every change to a hub is an "op". applyOp takes the current hub state and an op,
 // and returns the new state plus a one-line summary for the activity log.
-// Ops are applied on the server, one at a time, so two phones never overwrite each other.
+// The browser runs it inside a Firestore transaction, so two phones never overwrite each other:
+// if the hub changed in the meantime, Firestore retries the transaction on the fresh state.
 
-import { randomBytes } from 'node:crypto';
 import {
   COLOR, SUIT, OATH, VISION, VICTORY, ROLE, FOUNDATION_KEYS, REGIONS,
   MAX_ACTIVE_LEGACIES, eraStandings, roman, emptyWorld,
-} from '../public/js/constants.js';
+} from './constants.js';
 
-export class OpError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
+export class OpError extends Error {}
+
+const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+export function newId(len = 10) {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  let out = '';
+  for (const b of bytes) out += ID_ALPHABET[b % ID_ALPHABET.length];
+  return out;
 }
-
-const id = () => randomBytes(6).toString('base64url');
+const id = () => newId();
 const str = (v, max = 120) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const int = (v, min = 0, max = 999) => {
   const n = Math.round(Number(v));
@@ -204,7 +209,7 @@ const handlers = {
 
     const game = {
       id: id(),
-      number: (s.games.reduce((m, x) => Math.max(m, x.number), 0) || 0) + 1,
+      number: Math.max(s.gameSeq || 0, s.games.reduce((m, x) => Math.max(m, x.number), 0)) + 1,
       era: s.era.number,
       date: /^\d{4}-\d{2}-\d{2}$/.test(g.date || '') ? g.date : new Date().toISOString().slice(0, 10),
       createdAt: new Date().toISOString(),
@@ -234,8 +239,7 @@ const handlers = {
       const pl = s.players.find((x) => x.id === pid);
       if (!pl) continue;
       if (Array.isArray(upd.legacies)) pl.legacies = upd.legacies.slice(0, 12).map(cleanLegacy);
-      if (upd.advisers != null) pl.advisers = int(upd.advisers, 0, 3);
-    }
+      }
     if (after.empire) {
       handlers['empire.set'](s, after.empire);
     }
@@ -248,6 +252,11 @@ const handlers = {
     game.legaciesAfter = Object.fromEntries(participants.map((x) => [x.playerId, structuredClone(s.players.find((pl) => pl.id === x.playerId).legacies)]));
 
     s.games.push(game);
+    s.gameSeq = game.number;
+    for (const [pid, upd] of Object.entries(after.players || {})) {
+      const pl = s.players.find((x) => x.id === pid);
+      if (pl && upd.advisers != null) pl.advisers = int(upd.advisers, 0, 3);
+    }
     const pts = lineage[winnerId] ?? 0;
     return {
       summary: `Recorded game ${game.number}: ${nameOf(s, winnerId)} won (${VICTORY[game.victory].label}, +${pts})`,
