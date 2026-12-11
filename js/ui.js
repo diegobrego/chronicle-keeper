@@ -1,7 +1,7 @@
 // Small shared UI building blocks.
-import { h } from 'preact';
-import { useEffect } from 'preact/hooks';
-import htm from 'htm';
+import { h } from './vendor/preact.mjs';
+import { useEffect } from './vendor/hooks.mjs';
+import htm from './vendor/htm.mjs';
 import { COLOR, SUIT, SUITS, IMPERIAL_PURPLE } from './constants.js';
 import { navigate } from './store.js';
 
@@ -41,8 +41,9 @@ export function Icon({ name, size = 20, ...rest }) {
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ...${rest}>${ICONS[name]}</svg>`;
 }
 
+/** An in-app link. `href` is a route like "/h/ABCD-2345/world"; it becomes "#/h/ABCD-2345/world". */
 export function Link({ href, class: cls, children, ...rest }) {
-  return html`<a href=${href} class=${cls} ...${rest} onClick=${(e) => {
+  return html`<a href=${`#${href}`} class=${cls} ...${rest} onClick=${(e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     navigate(href);

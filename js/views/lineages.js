@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState } from '../vendor/hooks.mjs';
 import { html, Icon, Chip, Seg, Sheet, Field, Dot, SuitDot, SuitPicker, RoleBadge, Stepper, Empty, Link } from '../ui.js';
 import { dispatch, store, hubPath } from '../store.js';
 import { COLORS, FOUNDATIONS, MAX_ACTIVE_LEGACIES, eraStandings } from '../constants.js';

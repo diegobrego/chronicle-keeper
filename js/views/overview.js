@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState } from '../vendor/hooks.mjs';
 import { html, Icon, Link, Chip, Sheet, Dot, RoleBadge, Stepper, fmtDate } from '../ui.js';
 import { dispatch, hubPath, store, myPlayerId } from '../store.js';
 import { chronicleTasks } from '../chronicle.js';

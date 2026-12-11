@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
-import { renderSVG } from 'uqr';
+import { useEffect, useState } from '../vendor/hooks.mjs';
+import { renderSVG } from '../vendor/uqr.mjs';
 import { html, Icon, Link, Sheet, Chip, Dot } from '../ui.js';
-import { useStore, openHub, hubPath, me, setMe, toast, navigate } from '../store.js';
+import { useStore, openHub, hubPath, me, setMe, toast, navigate, currentPath, hubLink, isDemo } from '../store.js';
 import { Overview } from './overview.js';
 import { WorldTab } from './world.js';
 import { Lineages } from './lineages.js';
@@ -23,8 +23,8 @@ export function Hub({ route }) {
 
   // Keep the URL tidy (ABCD-2345) once we know the hub.
   useEffect(() => {
-    if (s.hub && location.pathname.split('/')[2] !== s.hub.displayCode) {
-      const rest = location.pathname.split('/').slice(3).join('/');
+    if (s.hub && currentPath().split('/')[2] !== s.hub.displayCode) {
+      const rest = currentPath().split('/').slice(3).join('/');
       navigate(`/h/${s.hub.displayCode}${rest ? `/${rest}` : ''}`, { replace: true });
     }
   }, [s.hub?.displayCode]);
@@ -73,7 +73,7 @@ export function Hub({ route }) {
 }
 
 export function ShareSheet({ hub, onClose }) {
-  const link = `${location.origin}/h/${hub.displayCode}`;
+  const link = hubLink(hub.displayCode);
   const svg = renderSVG(link, { pixelSize: 6, border: 1 });
   async function copy() {
     try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { toast('Copy failed - long-press the link instead'); }

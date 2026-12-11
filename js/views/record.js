@@ -4,7 +4,7 @@
 //     the winner does the Throne and the Stars, the Darkest Secret holder does the Beacon.
 //     Anyone can fill in a part for a player who isn't there.
 //  3. Anyone taps "Save to the chronicle" when it's done.
-import { useState, useEffect, useMemo } from 'preact/hooks';
+import { useState, useEffect, useMemo } from '../vendor/hooks.mjs';
 import { html, Icon, Chip, Seg, Field, Dot, SuitDot, Stepper, Link } from '../ui.js';
 import {
   dispatch, hubPath, navigate, store, toast, me, setMe, myPlayerId, authorName,

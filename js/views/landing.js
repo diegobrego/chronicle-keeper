@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState } from '../vendor/hooks.mjs';
 import { html, Icon, Link } from '../ui.js';
 import { createHub, lookupHub, navigate, recentHubs, normalizeCode, forgetHub, toast } from '../store.js';
 
@@ -42,7 +42,7 @@ export function Landing() {
 
   return html`<div class="page no-nav">
     <div class="hero">
-      <img class="mark" src="/icon.svg" alt="" />
+      <img class="mark" src="icons/icon.svg" alt="" />
       <h1>Chronicle Keeper</h1>
       <p class="muted">Keep your group's Oath: New Foundations chronicle in one shared place: eras and lineage points, legacies, the Empire, and the state of the world.</p>
     </div>

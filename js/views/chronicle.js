@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState } from '../vendor/hooks.mjs';
 import { html, Icon, Link, Dot, Empty, Field, Stepper, fmtDate, SuitDot } from '../ui.js';
 import { dispatch, hubPath, navigate } from '../store.js';
 import { VICTORY, OATH, VISION, ROLE, roman, eraStandings } from '../constants.js';

@@ -1,9 +1,9 @@
-// Run with: npm test
+// Run with: node tools/test.mjs   (no install needed; Node 20 or newer)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOp } from '../public/js/ops.js';
-import { initialState, eraStandings } from '../public/js/constants.js';
-import { buildPending, buildRecordPayload, chronicleTasks, toDraft, computeEmpire } from '../public/js/chronicle.js';
+import { applyOp } from '../js/ops.js';
+import { initialState, eraStandings } from '../js/constants.js';
+import { buildPending, buildRecordPayload, chronicleTasks, toDraft, computeEmpire } from '../js/chronicle.js';
 
 function hub(names = ['Anna', 'Ben', 'Cara']) {
   let s = { ...initialState('Test'), games: [] };
@@ -144,4 +144,21 @@ test('nothing in the hub state uses nested arrays (Firestore cannot store them)'
   };
   check(s);
   check(pending);
+});
+
+// GitHub Pages serves the site from a folder (https://you.github.io/<repo>/), so every path must be relative.
+test('the page, manifest and service worker only use relative paths', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+  const html = await read('index.html');
+  for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) assert.ok(!m[1].startsWith('/'), `absolute path in index.html: ${m[1]}`);
+  const manifest = JSON.parse(await read('manifest.webmanifest'));
+  assert.equal(manifest.start_url, './');
+  for (const i of manifest.icons) assert.ok(!i.src.startsWith('/'), `absolute icon path: ${i.src}`);
+  assert.ok((await read('js/main.js')).includes("register('sw.js')"));
+});
+
+test('the repository ships in demo mode until someone pastes their Firebase config', async () => {
+  const { firebaseConfig } = await import('../js/config.js');
+  assert.ok(firebaseConfig === null || typeof firebaseConfig.projectId === 'string');
 });

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'preact/hooks';
+import { useState, useMemo } from '../vendor/hooks.mjs';
 import { html, Icon, Seg, Sheet, Field, SuitDot, SuitPicker } from '../ui.js';
 import { dispatch } from '../store.js';
 import { REGIONS, SUIT } from '../constants.js';

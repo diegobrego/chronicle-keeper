@@ -1,7 +1,8 @@
-// A tiny in-browser stand-in for the parts of the Firestore API this app uses.
-// Used only by `npm run dev:offline` and the browser tests when the real emulator isn't available.
-// Data lives in localStorage and changes are broadcast to other tabs, so two tabs behave like two phones.
-const KEY = 'fake-firestore-v1';
+// DEMO backend: a tiny in-browser stand-in for the parts of the Firestore API this app uses.
+// Used when js/config.js has no firebaseConfig (or the address has ?demo): everything is saved
+// only in this browser's localStorage. Changes are broadcast to other tabs, so two tabs behave
+// like two phones. The browser tests use it too.
+const KEY = 'chronicle-keeper-demo-db';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
 const watchers = new Set();
 

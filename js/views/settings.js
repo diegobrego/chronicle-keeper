@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useState } from '../vendor/hooks.mjs';
 import { html, Icon, Chip, Dot, Field, Stepper, timeAgo } from '../ui.js';
 import { dispatch, store, me, setMe, fetchLog, undo, forgetHub, navigate, exportHub } from '../store.js';
 

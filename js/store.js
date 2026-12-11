@@ -5,12 +5,8 @@
 //   hubs/{CODE}/games/{id}      one document per recorded game
 //   hubs/{CODE}/log/{seq}       change log; recent entries keep a snapshot so they can be undone
 //   hubs/{CODE}/pending/current the Chronicle Phase that is being filled in right now (if any)
-import { useEffect, useState } from 'preact/hooks';
-import {
-  doc, collection, getDoc, onSnapshot, runTransaction, setDoc, updateDoc, deleteDoc,
-  query, orderBy, limit, getDocs, FieldPath,
-} from 'firebase/firestore';
-import { getDb } from './firebase.js';
+import { useEffect, useState } from './vendor/hooks.mjs';
+import { backend, isDemo } from './firebase.js';
 import { applyOp, OpError } from './ops.js';
 import { initialState } from './constants.js';
 
@@ -47,18 +43,22 @@ function randomCode() {
   return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
-export function parseRoute(path = location.pathname) {
+// Routes live in the address's #hash (#/h/ABCD-2345/world), so the site works on GitHub Pages
+// from any folder, with no server rewrites.
+export const currentPath = () => location.hash.replace(/^#/, '') || '/';
+export function parseRoute(path = currentPath()) {
   const p = path.split('/').filter(Boolean).map(decodeURIComponent);
   if (p[0] === 'h' && p[1]) return { name: 'hub', code: normalizeCode(p[1]), tab: p[2] || 'overview', sub: p[3] || null };
   return { name: 'landing' };
 }
 export function navigate(path, { replace = false } = {}) {
-  if (path === location.pathname) return;
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
-  window.scrollTo(0, 0);
-  emit();
+  if (path === currentPath()) return;
+  if (replace) { history.replaceState(null, '', `#${path}`); emit(); } else location.hash = path;
 }
-window.addEventListener('popstate', emit);
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); emit(); });
+/** Full shareable link to a hub, e.g. https://you.github.io/chronicle-keeper/#/h/ABCD-2345 */
+export const hubLink = (displayCode) => `${location.origin}${location.pathname}${isDemo && location.search.includes('demo') ? '?demo' : ''}#/h/${displayCode}`;
+export { isDemo };
 export const hubPath = (tab = '', sub = '') => `/h/${store.hub?.displayCode || store.code}${tab ? `/${tab}` : ''}${sub ? `/${sub}` : ''}`;
 
 // ---------- local memory (this device only) ----------
@@ -90,8 +90,11 @@ const META = ['version', 'logSeq', 'undo', 'updatedAt', 'lastChange'];
 const LOG_KEEP = 100;
 const UNDO_DEPTH = 40;
 const pad = (n) => String(n).padStart(9, '0');
+let FS = null; // the Firestore functions (real or demo), set once the backend is loaded
 const refs = async (code) => {
-  const db = await getDb();
+  const { fs, db } = await backend();
+  FS = fs;
+  const { doc, collection } = fs;
   return {
     db,
     hub: doc(db, 'hubs', code),
@@ -112,7 +115,7 @@ const clean = (x) => JSON.parse(JSON.stringify(x)); // drops undefined, makes pl
 
 // ---------- creating & opening hubs ----------
 export async function createHub(name, imported) {
-  const r0 = await refs('AAAAAAAA');
+  const r0 = await refs('AAAAAAAA'); // only for the db handle
   let state = initialState(name);
   let games = [];
   if (imported) ({ state, games } = migrateImport(imported, state));
@@ -120,7 +123,7 @@ export async function createHub(name, imported) {
     const code = randomCode();
     const r = await refs(code);
     try {
-      await runTransaction(r0.db, async (tx) => {
+      await FS.runTransaction(r0.db, async (tx) => {
         if ((await tx.get(r.hub)).exists()) throw new Error('taken');
         const now = new Date().toISOString();
         tx.set(r.hub, clean({ ...state, version: 1, logSeq: 0, undo: [], updatedAt: now, lastChange: null }));
@@ -139,7 +142,7 @@ export async function lookupHub(raw) {
   const code = normalizeCode(raw);
   if (!validCode(code)) throw new Error('That code should be 8 letters/numbers, like ABCD-2345.');
   const r = await refs(code);
-  const snap = await getDoc(r.hub).catch((e) => { throw friendly(e); });
+  const snap = await FS.getDoc(r.hub).catch((e) => { throw friendly(e); });
   if (!snap.exists()) throw new Error('No hub with that code');
   return { code, displayCode: formatCode(code), name: snap.data().name };
 }
@@ -170,11 +173,11 @@ export async function openHub(raw) {
   if (!validCode(code)) { Object.assign(store, { loading: false, error: 'That is not a valid hub code' }); emit(); return; }
   try {
     const r = await refs(code);
-    const first = await getDoc(r.hub);
+    const first = await FS.getDoc(r.hub);
     if (!first.exists()) throw new Error('No hub with that code');
     rememberHub(code, first.data().name);
     let firstVersion = null;
-    unsubs.push(onSnapshot(r.hub, { includeMetadataChanges: true }, (snap) => {
+    unsubs.push(FS.onSnapshot(r.hub, { includeMetadataChanges: true }, (snap) => {
       if (!snap.exists()) { store.error = 'This hub no longer exists'; emit(); return; }
       store.live = !snap.metadata.fromCache;
       const { core, meta } = splitMeta(snap.data());
@@ -186,11 +189,11 @@ export async function openHub(raw) {
       }
       publish();
     }, (e) => { store.live = false; store.error = friendly(e).message; emit(); }));
-    unsubs.push(onSnapshot(query(r.games, orderBy('number')), (snap) => {
+    unsubs.push(FS.onSnapshot(FS.query(r.games, FS.orderBy('number')), (snap) => {
       localGames = snap.docs.map((d) => d.data());
       publish();
     }, () => {}));
-    unsubs.push(onSnapshot(r.pending, (snap) => {
+    unsubs.push(FS.onSnapshot(r.pending, (snap) => {
       store.pending = snap.exists() ? snap.data() : null;
       emit();
     }, () => {}));
@@ -219,7 +222,7 @@ const DEVICE = Math.random().toString(36).slice(2);
  */
 async function commit(type, payload, { extra } = {}) {
   const r = await refs(store.code);
-  return runTransaction(r.db, async (tx) => {
+  return FS.runTransaction(r.db, async (tx) => {
     const snap = await tx.get(r.hub);
     if (!snap.exists()) throw new OpError('Hub not found');
     const { core, meta } = splitMeta(snap.data());
@@ -277,7 +280,7 @@ export async function dispatch(type, payload = {}, { quiet = false, toastText, e
 export async function undo() {
   try {
     const r = await refs(store.code);
-    const summary = await runTransaction(r.db, async (tx) => {
+    const summary = await FS.runTransaction(r.db, async (tx) => {
       const snap = await tx.get(r.hub);
       const { meta } = splitMeta(snap.data());
       const stack = [...(meta.undo || [])];
@@ -304,7 +307,7 @@ export async function undo() {
 
 export async function fetchLog() {
   const r = await refs(store.code);
-  const snap = await getDocs(query(r.logs, orderBy('seq', 'desc'), limit(60)));
+  const snap = await FS.getDocs(FS.query(r.logs, FS.orderBy('seq', 'desc'), FS.limit(60)));
   return snap.docs.map((d) => { const { before, ...rest } = d.data(); return { id: d.id, ...rest }; });
 }
 
@@ -313,7 +316,7 @@ export function refresh() { /* live listeners keep everything fresh */ }
 // ---------- the shared Chronicle Phase ----------
 export async function startChronicle(pending) {
   const r = await refs(store.code);
-  await runTransaction(r.db, async (tx) => {
+  await FS.runTransaction(r.db, async (tx) => {
     if ((await tx.get(r.pending)).exists()) throw new OpError('A Chronicle Phase is already open for this hub.');
     tx.set(r.pending, clean(pending));
   });
@@ -322,7 +325,7 @@ export async function startChronicle(pending) {
 export async function savePending(path, value) {
   const r = await refs(store.code);
   try {
-    await updateDoc(r.pending, new FieldPath(...path), clean(value));
+    await FS.updateDoc(r.pending, new FS.FieldPath(...path), clean(value));
   } catch (e) {
     const err = friendly(e);
     toast(err.message, null, true);
@@ -331,7 +334,7 @@ export async function savePending(path, value) {
 }
 export async function cancelChronicle() {
   const r = await refs(store.code);
-  await deleteDoc(r.pending);
+  await FS.deleteDoc(r.pending);
 }
 /** Turn the open Chronicle Phase into a recorded game, in one transaction. build(state, pending) -> op payload */
 export async function finishChronicle(build, opts) {

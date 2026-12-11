@@ -1,155 +1,145 @@
 # Chronicle Keeper
 
-A web app for keeping your group's **Oath: New Foundations** chronicle in one shared place. It works on phones and PCs, and runs for free on Firebase.
+A tiny website for keeping a group's **Oath: New Foundations** chronicle in one shared place: eras and lineage points, everyone's legacies, the Empire, the next Oath and foundations, the state of the world, and every game played. After a game, the **Chronicle Phase is shared**: one person enters who played and who won, then everyone fills in their own part on their own phone.
 
-- **Hubs.** One person creates a hub and shares the code, link or QR code. Everyone with it sees the same chronicle, live.
-- **A shared Chronicle Phase.** After a game, one person enters who played and how it ended (two quick screens). Then **every player picks themselves on their own phone** and fills in their own legacies and relics. The winner does the Throne (Citizenship, points, the next Oath) and the Stars (map and story). The Darkest Secret holder does the Beacon (foundations). Anyone can fill in a part for someone who isn't there. When it's done, anyone taps *Save to the chronicle*.
-- **Era & lineage points.** Standings, the era target (20 by default), era winners, and past eras.
-- **Lineages.** Each player's active and dormant legacies, stored starting advisers, wins and notes.
-- **The Empire, the next Oath, the six foundations and the Reliquary.**
-- **The world.** Cradle 2 / Provinces 3 / Hinterland 3 sites, with denizens by suit, edifices (intact or ruined), relics, Imperial control, and the Atlas box's recent sites.
-- **The chronicle.** Every game with its roles, winner, victory, banners, relics, points, legacy changes, constellation, story, and a snapshot of the world.
-- **Undo and a change log** (who changed what), plus **JSON backups**.
-
-Only public information is tracked: dormant legacies can stay unnamed, and facedown relics stay "facedown".
+Plain HTML/CSS/JS, no build step, hosted for free on GitHub Pages, with the shared data in Firebase Firestore (free plan, no server to run, no credit card). It works on phones and computers, in light and dark mode, and can be installed as an app.
 
 > Unofficial fan-made tool. Not affiliated with Buried Giant Studios or Leder Games.
 
----
-
-## Host it on Firebase (about 15 minutes, once)
-
-You need a Google account, [Node.js](https://nodejs.org) 20 or newer on your PC, and this repo on your PC.
-
-### 1. Create the Firebase project (in the browser)
-
-1. Go to https://console.firebase.google.com and click **Create a project**. Name it, for example `chronicle-keeper`. Google Analytics isn't needed.
-2. Note the **project ID** shown under the name, for example `chronicle-keeper-1a2b3`.
-3. In the left menu, open **Build → Firestore Database → Create database**.
-   - Location: pick one near you, such as `europe-west3 (Frankfurt)`. It can't be changed later.
-   - Start in **production mode**. The app's own security rules replace the defaults in step 2.
-4. On the project overview page, click the **Web** icon (`</>`) to register a web app. Any nickname works. You don't need to copy the config it shows: the app reads it automatically once it's hosted on Firebase.
-
-The project stays on the free **Spark** plan. You don't need a credit card.
-
-### 2. Deploy from your PC
-
-First, open **`.firebaserc`** and replace `your-firebase-project-id` with your project ID. Then:
+## Try it on your computer
 
 ```bash
-cd chronicle-keeper
-npm install
-npx firebase login      # opens the browser once
-npm run deploy          # builds the app and uploads it together with the database rules
+node tools/serve.mjs
 ```
 
-The last command prints your site's address, for example **`https://your-project-id.web.app`**. Open it, create a hub, and share it with your group. That's it.
+Open <http://localhost:8080>. You need [Node.js](https://nodejs.org) 20 or newer, and nothing else to install. Until you connect a database (below), the site runs in **demo mode**: everything is saved only in your own browser, and a purple banner says so. Even after you've connected one, adding **`?demo`** to the address (for example `http://localhost:8080/?demo`) gives you a private demo copy to try things out without touching the real chronicle.
 
-To publish changes later, run `npm run deploy` again.
+## Put it online for the group
 
-### 3. Optional: deploy automatically from GitHub
+GitHub Pages can only serve files, so the shared chronicle needs somewhere to keep its data. Do step 1 once, then step 2.
 
-1. Create an empty repository on GitHub and push this folder to it:
-   ```bash
-   git remote add origin https://github.com/<you>/chronicle-keeper.git
-   git push -u origin main
+### 1. Connect the shared database
+
+**Option A: a new Firebase project** (cleanest)
+
+1. Go to <https://console.firebase.google.com> and **Add project** (turn Google Analytics off).
+2. **Build → Firestore Database → Create database.** Pick a nearby location (for example `europe-west3`, Frankfurt), start in **production mode**.
+3. Open the **Rules** tab, paste in the contents of [`firestore.rules`](firestore.rules), and **Publish**.
+4. Click the gear → **Project settings → General → Your apps → `</>` (Web)**. Register the app (skip Firebase Hosting) and copy the `firebaseConfig` object it shows you.
+5. In [`js/config.js`](js/config.js), replace `export const firebaseConfig = null;` with your config:
+
+   ```js
+   export const firebaseConfig = {
+     apiKey: "…",
+     authDomain: "…",
+     projectId: "…",
+     storageBucket: "…",
+     messagingSenderId: "…",
+     appId: "…",
+   };
    ```
-2. Run this once on your PC:
-   ```bash
-   npx firebase init hosting:github
-   ```
-   Answer the prompts like this:
-   - Repository: `<you>/chronicle-keeper`
-   - "Set up the workflow to run a build script before every deploy?" **Yes**, with the script **`npm ci && npm run build`**
-   - "Set up automatic deployment to your site's live channel when a PR is merged?" **Yes**, branch **`main`**
-   - If it asks to overwrite existing files such as `firebase.json`, answer **No**.
 
-   This adds a GitHub Action and stores a deploy key in your repo's secrets. From then on, every push to `main` updates the site.
+   These values are not secrets: they identify your project and are meant to be public. The rules from step 3 are what protect the data.
 
-The GitHub Action only deploys the website. If you change `firestore.rules`, run `npx firebase deploy --only firestore:rules` once from your PC.
+**Option B: reuse the Firebase project you already have** (for example Board Game Night's)
 
-### Costs and limits
+Chronicle Keeper keeps everything under its own `hubs` collection, so it can live next to another site's data without touching it.
 
-The free Spark plan includes a daily allowance of Firestore reads and writes, plus storage and hosting bandwidth. A group recording a game a week uses a tiny fraction of it. If a limit were ever reached, Firebase pauses that service until it resets; it doesn't charge you. Check the current numbers on https://firebase.google.com/pricing.
+1. In [`js/config.js`](js/config.js), paste the same `firebaseConfig` that the other site uses.
+2. Firebase console → **Firestore Database → Rules**. **Don't replace the existing rules.** Open [`firestore.rules`](firestore.rules), copy only the block between `// ===== Chronicle Keeper: begin =====` and `// ===== Chronicle Keeper: end =====`, and paste it inside the existing `match /databases/{database}/documents { … }`, next to the other `match` blocks. Then **Publish**.
 
----
+   If the other site's README tells you to paste its whole rules file again later, add this block back in afterwards.
 
-## How to use it at the table
+Reload the site and the demo banner is gone: you're talking to the real database.
 
-1. **Before the first game:** create a hub, show the QR code (share button at the top), and add every player under **Lineages**. Optionally, record the current map under **World**.
-2. **After a game, one person** taps **Record a finished game**:
-   - *Who played?* Pick the players and their role at the end (Chancellor / Citizen / Exile).
-   - *How did it end?* Pick the winner, the victory, the Oath in force, and who held the People's Favor and the Darkest Secret.
-   - Tap **Start the Chronicle Phase**.
-3. **Everyone, on their own phone:** open the hub. A banner says the Chronicle Phase is open. Tap it, pick yourself under "Which one is you?", and do **your part**:
-   - **Everyone, "Legacies & relics" (The Sun):** activate the legacy you drew at setup if you met its goal (give it its name and suit). Keep, make dormant, or discard your active ones (only Exiles can make them dormant). List the relics you held. Set any starting advisers you keep.
-   - **The winner, "The Throne":** offer Citizenship, enter legacy points (1 per matching card at sites you rule), give points away (2 for 1), and swear the next Oath. You can also note the edifice and the Reliquary.
-   - **The Darkest Secret holder, "The Beacon":** flip one altered foundation back, if you want. Foundations altered by active legacies are locked.
-   - **The winner, "The Stars":** name the constellation, write the story, and update the map. The **Archive all non-Imperial sites** button does the Atlas step in one tap.
+### 2. Publish on GitHub Pages
 
-   Everyone's board updates live, so the host can see who is still missing.
-4. **Anyone taps Save to the chronicle.** Parts nobody filled in keep safe defaults: active legacies are kept, nothing new is activated, and the map stays as it was.
+1. Create a new repository on GitHub (for example `chronicle-keeper`) and push this folder to it.
+2. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)` → Save.**
+3. After a minute the site is live at `https://<your-username>.github.io/<repo-name>/`. Create a hub and drop its link in the group chat.
+
+From then on, every push to `main` updates the site.
+
+## How people use it
+
+- **Hubs.** One person taps **Start a new hub** and shares it with the share button at the top, which shows the code, the link and a QR code for the table. Anyone with the code or link sees the same chronicle, and changes show up live on every phone. Your phone remembers the hubs you opened.
+- **Who are you?** The first time, pick your name. The phone remembers it, and the change log and the Chronicle Phase use it.
+- **Lineages.** Add every player once. Each player has a color, their **active legacies** (faceup, public; max 3), how many **dormant** ones they hold (facedown, so naming them is optional), stored starting advisers, wins and notes.
+- **Overview.** The era's **lineage points** (first to 20 by default; change it in Settings), the **Empire** going into the next game (Chancellor, Citizens, Exiles), the **Oathkeeper goal**, the six **foundations** (tap to flip), and the **Reliquary**. When someone reaches the target, it offers to **start the next era**: points reset, and everything else carries on, as the rules say.
+- **World.** The map's slots (Cradle 2, Provinces 3, Hinterland 3), each with its site, denizens by suit, intact or ruined edifices, relics (named or facedown), and whether the Empire rules it. Below the map is the Atlas box's stack of recent sites. Tap a site to change it.
+- **Chronicle.** Every game by era, with roles, the winner and how they won, banners, revealed relics, points, legacy changes, the edifice built, the constellation, the story, and a snapshot of the world afterwards. Points can be fixed later.
+
+### After a game: the shared Chronicle Phase
+
+1. **One person** taps **Record a finished game** and fills in two screens:
+   - *Who played*, with each player's role at the end.
+   - *How it ended*: the winner, the victory, the Oath in force, and who held the People's Favor and the Darkest Secret.
+
+   Then they tap **Start the Chronicle Phase**.
+2. **Everyone** sees a "Chronicle Phase open" banner on their own phone, picks themselves, and does **their part**:
+   - **Every player, legacies & relics (the Sun):** activate the legacy drawn at setup if its goal was met (give it its name and suit), and keep, make dormant or discard active ones. Only Exiles can make them dormant. Also list the relics held at the end and any starting advisers kept.
+   - **The winner, the Throne:** offer Citizenship, enter legacy points (1 per matching card at sites they rule), give points away (2 for 1), and swear the next Oath. They can also note the edifice and the Reliquary.
+   - **The Darkest Secret holder (or the winner), the Beacon:** flip one altered foundation back, if they want. Foundations altered by active legacies are locked.
+   - **The winner, the Stars:** name the constellation, write the story, and update the map. **Archive all non-Imperial sites** does the Atlas step in one tap.
+
+   The board shows who's done, live. Anyone can **fill in** a part for someone who isn't there.
+3. **Anyone** taps **Save to the chronicle**. Parts nobody filled in keep safe defaults: active legacies are kept, nothing new is activated, and the map stays as it was.
 
 The app applies the rules for you:
 - If an Exile wins, the Empire breaks.
 - If a Citizen wins, a new dynasty begins.
 - Newly dormant legacies flip back for a winning Exile and for new Citizens.
-- A Vision win sets the next Oath to match.
-- Legacy-altered foundations flip automatically.
-- When someone reaches the era target, the Overview offers to start the next era.
+- A Vision win sets the matching Oath.
+- Foundations altered by legacies flip automatically.
 
-Everything can be fixed later: edit players, legacies, the Empire, foundations or the map directly, fix points on a recorded game, or use **Undo** (in the toast after a change, or in Settings).
+**Undo** sits in the little message after every change, and in **Settings**, which also shows who changed what.
 
-## Sharing and safety
+## Things to know
 
-The hub code is the key: anyone with it can view **and edit** that hub. That's what makes "everyone fills in their own part" work without accounts.
-- Codes are 8 characters from a 31-letter alphabet (about 850 billion combinations).
-- The database rules refuse to list hubs, so codes can't be browsed or guessed in bulk.
-- Every change is logged with who made it and can be undone.
-- Keep the code within your group, and download a backup now and then (Settings → Download backup).
+- **No passwords.** The hub code is the key: anyone with it can view **and edit** that hub. That's what makes "everyone fills in their own part" work without accounts.
+  - Codes are 8 characters (about 850 billion combinations), and the database rules refuse to list hubs, so codes can't be browsed.
+  - Picking a name in "Who are you?" is a convenience, not a lock.
+  - Every change is logged with who made it and can be undone. Keep the code within your group.
+- **Backups:** Settings → **Download backup** saves the whole hub (players, legacies, world, every game) as one JSON file. **Restore from a backup file** on the start page turns it into a new hub.
+- **When the rules change, re-publish them.** If an update changes [`firestore.rules`](firestore.rules), paste it into Firebase console → Firestore Database → **Rules** again and **Publish**. With Option B, paste only the Chronicle Keeper block.
+- **If the site looks out of date:** reload with **Ctrl+Shift+R** (**Cmd+Shift+R** on a Mac). The installed app: close and reopen it.
+- **Free plan limits:** Firestore's free daily reads and writes are far more than a group needs. If a limit were ever hit, Firebase pauses the database until the next day; it doesn't charge you.
+- **Tests:** `node tools/test.mjs` checks the game rules: the Chronicle Phase, the Empire breaking, legacies, points and gifts, Oaths, eras, the map, and that every path works from a GitHub Pages folder. No browser or install is needed.
 
----
-
-## Development
-
-```bash
-npm install
-npm run dev            # local Firestore emulator (needs Java 11+) + app on http://localhost:5173
-npm run dev:offline    # no Java needed: an in-browser stand-in database instead of Firestore
-npm test               # unit tests for the game rules and the Chronicle Phase
-npm run build          # production build into dist/
-```
-
-On `localhost`, the app automatically talks to the local emulator, so you never touch your real data while developing. To point it at the real project anyway, add `?prod` to the URL.
+## Files
 
 ```
-build.mjs                  esbuild: bundles public/js into dist/app.js and copies static files
-firebase.json              Hosting (serves dist/, SPA rewrites) + Firestore rules + emulator config
-firestore.rules            Security rules (see "Sharing and safety")
-public/
-  index.html, css/app.css  App shell and styles (light + dark)
-  js/firebase.js           Connects to Firebase (config from /__/firebase/init.json, emulator on localhost)
-  js/store.js              Firestore data layer: hubs, transactions, live listeners, undo, Chronicle Phase
-  js/ops.js                Every change is an "op"; this reducer validates and applies them
-  js/chronicle.js          Chronicle Phase rules (Empire, legacies, points, Oath, foundations)
-  js/constants.js          Game vocabulary: suits, regions, foundations, Oaths, Visions…
-  js/ui.js                 Shared components and icons
-  js/views/                landing, hub shell, overview, world, lineages, chronicle, record (Chronicle Phase), settings
-test/
-  rules.test.js            Unit tests
-  fake-firestore.js        The in-browser stand-in database used by dev:offline
+index.html            page shell
+css/app.css           all styles (light + dark)
+js/config.js          settings: paste your firebaseConfig here
+js/main.js            starts the app, demo banner, service worker
+js/firebase.js        picks the database: Firestore, or the demo store
+js/store.js           shared data: hubs, live updates, transactions, undo, the Chronicle Phase
+js/store-local.js     demo database (this browser only), also used by the tests
+js/ops.js             every change ("op") is checked and applied here
+js/chronicle.js       the Chronicle Phase rules (Empire, legacies, points, Oath, foundations)
+js/constants.js       game vocabulary: suits, regions, foundations, Oaths, Visions…
+js/ui.js              shared building blocks and icons
+js/views/             the screens: start, overview, world, lineages, chronicle, record (Chronicle Phase), settings
+js/vendor/            Preact, htm and a QR-code maker (copied in, so no install; see LICENSES.md)
+manifest.webmanifest  makes the site installable
+sw.js                 service worker: installable, and the page opens offline
+icons/                app icons
+tools/serve.mjs       local server
+tools/test.mjs        tests
+firestore.rules       database rules to paste into Firebase
 ```
 
 ### Firestore layout
 
 | Path | What |
 |---|---|
-| `hubs/{CODE}` | The hub: players & legacies, Empire, Oath, foundations, Reliquary, world, era, version, undo stack |
+| `hubs/{CODE}` | The hub: players and their legacies, the Empire, Oath, foundations, Reliquary, world, era, plus a version number and the undo stack |
 | `hubs/{CODE}/games/{id}` | One document per recorded game |
-| `hubs/{CODE}/log/{seq}` | Change log; the newest entries hold snapshots for undo (the last 100 are kept) |
+| `hubs/{CODE}/log/{seq}` | The change log; the newest entries hold snapshots for undo (the last 100 are kept) |
 | `hubs/{CODE}/pending/current` | The Chronicle Phase being filled in right now |
 
-Every change runs in a Firestore transaction, and the rules require the hub's version to go up by exactly one. If two phones change something at the same moment, one of them retries on top of the other's change instead of overwriting it. During the Chronicle Phase, each player writes only their own part of the pending document, so they never collide.
+Every change runs in a Firestore transaction, and the rules require the hub's version to go up by exactly one. If two phones change something at the same moment, one of them simply retries on top of the other's change. During the Chronicle Phase, each player writes only their own part, so nobody overwrites anybody.
 
 ## Ideas for next versions
 
