@@ -25,8 +25,8 @@ GitHub Pages can only serve files, so the shared chronicle needs somewhere to ke
 1. Go to <https://console.firebase.google.com> and **Add project** (turn Google Analytics off).
 2. **Build → Firestore Database → Create database.** Pick a nearby location (for example `europe-west3`, Frankfurt), start in **production mode**.
 3. Open the **Rules** tab, paste in the contents of [`firestore.rules`](firestore.rules), and **Publish**.
-4. Click the gear → **Project settings → General → Your apps → `</>` (Web)**. Register the app (skip Firebase Hosting) and copy the `firebaseConfig` object it shows you.
-5. In [`js/config.js`](js/config.js), replace `export const firebaseConfig = null;` with your config:
+4. Click the gear → **Project settings → General → Your apps → `</>` (Web)**. Register the app (skip Firebase Hosting). The console shows a code snippet: copy **only the `{ … }` object** after `const firebaseConfig =`. Leave out the `import` lines, `initializeApp` and `getAnalytics`, because the site does that itself and the imports would stop it from loading.
+5. In [`js/config.js`](js/config.js), replace `export const firebaseConfig = null;` with your config (keep the word `export`):
 
    ```js
    export const firebaseConfig = {

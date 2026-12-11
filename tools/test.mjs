@@ -158,7 +158,11 @@ test('the page, manifest and service worker only use relative paths', async () =
   assert.ok((await read('js/main.js')).includes("register('sw.js')"));
 });
 
-test('the repository ships in demo mode until someone pastes their Firebase config', async () => {
+test('js/config.js holds only the config object (the Firebase console snippet also has imports, which break the site)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../js/config.js', import.meta.url), 'utf8');
+  assert.ok(!/^\s*import\s/m.test(src), 'js/config.js must not contain import lines: paste only the firebaseConfig object');
+  assert.ok(!/initializeApp|getAnalytics/.test(src.replace(/\/\/.*$/gm, '')), 'js/config.js must not call initializeApp/getAnalytics: the app does that itself');
   const { firebaseConfig } = await import('../js/config.js');
-  assert.ok(firebaseConfig === null || typeof firebaseConfig.projectId === 'string');
+  assert.ok(firebaseConfig === null || typeof firebaseConfig.projectId === 'string', 'firebaseConfig must be exported (export const firebaseConfig = {...})');
 });
